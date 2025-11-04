@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Create Booking - Jitsi Demo (Dark)</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      /* ---------- Dark Theme Styles ---------- */
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        background-color: #121212;
+        color: #e0e0e0;
+        padding: 20px;
+        max-width: 700px;
+        margin: auto;
+        line-height: 1.6;
+      }
+
+      h2,
+      h3 {
+        color: #ffffff;
+        text-align: center;
+      }
+
+      p {
+        color: #b0b0b0;
+      }
+
+      label {
+        display: block;
+        margin-top: 12px;
+        font-weight: 500;
+      }
+
+      input {
+        padding: 10px;
+        font-size: 14px;
+        width: 100%;
+        background-color: #1e1e1e;
+        border: 1px solid #333;
+        border-radius: 6px;
+        color: #f1f1f1;
+        transition: border-color 0.3s;
+      }
+
+      input:focus {
+        outline: none;
+        border-color: #007bff;
+        box-shadow: 0 0 5px #007bff33;
+      }
+
+      button {
+        padding: 10px;
+        font-size: 14px;
+        width: 100%;
+        background-color: #007bff;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: background-color 0.3s, transform 0.2s;
+      }
+
+      button:hover {
+        background-color: #0056d2;
+        transform: translateY(-1px);
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .row > * {
+        flex: 1;
+      }
+
+      pre {
+        background: #1e1e1e;
+        color: #a8ff60;
+        padding: 12px;
+        border-radius: 6px;
+        overflow: auto;
+        border: 1px solid #333;
+      }
+
+      .links a {
+        display: inline-block;
+        margin-right: 8px;
+        margin-top: 8px;
+        color: #66b3ff;
+        text-decoration: none;
+        transition: color 0.3s;
+      }
+
+      .links a:hover {
+        color: #ffffff;
+        text-decoration: underline;
+      }
+
+      .btn-group {
+        margin-top: 12px;
+        display: flex;
+        gap: 8px;
+      }
+
+      /* Subtle card container for focus */
+      body > * {
+        background-color: #181818;
+        padding: 16px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+      }
+
+      /* Improve layout spacing */
+      body > *:not(:first-child) {
+        margin-top: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Create Booking (Demo)</h2>
+    <p>
+      Fill mentor/mentee IDs and start/end times (ISO). Use
+      <strong>Fill times for now</strong> to auto-fill near-current times for
+      testing.
+    </p>
+
+    <label>
+      Mentor ID
+      <input id="mentorId" placeholder="e.g. 42" value="42" />
+    </label>
+
+    <label>
+      Mentee ID
+      <input id="menteeId" placeholder="e.g. 501" value="501" />
+    </label>
+
+    <div class="row">
+      <div>
+        <label>
+          Start time (ISO)
+          <input id="startAt" placeholder="2025-11-03T21:00:00+05:30" />
+        </label>
+      </div>
+      <div>
+        <label>
+          End time (ISO)
+          <input id="endAt" placeholder="2025-11-03T21:30:00+05:30" />
+        </label>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button id="fillNow" type="button">Fill times for now</button>
+      <button id="submitBtn" type="button">Create booking</button>
+    </div>
+
+    <h3>Response</h3>
+    <pre id="output">No response yet.</pre>
+
+    <div class="links" id="links"></div>
+
+    <script>
+      function toLocalIsoWithOffset(d) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const offset = -d.getTimezoneOffset();
+        const sign = offset >= 0 ? "+" : "-";
+        const offH = pad(Math.floor(Math.abs(offset) / 60));
+        const offM = pad(Math.abs(offset) % 60);
+        const y = d.getFullYear(),
+          m = pad(d.getMonth() + 1),
+          day = pad(d.getDate());
+        const hh = pad(d.getHours()),
+          mm = pad(d.getMinutes()),
+          ss = pad(d.getSeconds());
+        return `${y}-${m}-${day}T${hh}:${mm}:${ss}${sign}${offH}:${offM}`;
+      }
+
+      document.getElementById("fillNow").addEventListener("click", () => {
+        const now = new Date(Date.now() + 60 * 1000);
+        const end = new Date(now.getTime() + 30 * 60 * 1000);
+        document.getElementById("startAt").value = toLocalIsoWithOffset(now);
+        document.getElementById("endAt").value = toLocalIsoWithOffset(end);
+      });
+
+      document
+        .getElementById("submitBtn")
+        .addEventListener("click", async () => {
+          const mentorId = document.getElementById("mentorId").value.trim();
+          const menteeId = document.getElementById("menteeId").value.trim();
+          const startAt = document.getElementById("startAt").value.trim();
+          const endAt = document.getElementById("endAt").value.trim();
+          const output = document.getElementById("output");
+          const linksDiv = document.getElementById("links");
+          linksDiv.innerHTML = "";
+
+          if (!mentorId || !menteeId || !startAt || !endAt) {
+            output.textContent = "Please fill all fields.";
+            return;
+          }
+
+          try {
+            const res = await fetch("/book", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ mentorId, menteeId, startAt, endAt }),
+            });
+            const data = await res.json();
+            output.textContent = JSON.stringify(data, null, 2);
+
+            if (data.joinUrl && data.booking) {
+              const bookingId = data.booking.bookingId;
+              const jMentee = `${data.joinUrl}?userId=${encodeURIComponent(
+                menteeId
+              )}&role=mentee&displayName=${encodeURIComponent(
+                "Mentee-" + menteeId
+              )}`;
+              const jMentor = `${data.joinUrl}?userId=${encodeURIComponent(
+                mentorId
+              )}&role=mentor&displayName=${encodeURIComponent(
+                "Mentor-" + mentorId
+              )}`;
+              linksDiv.innerHTML = `
+                <a href="${jMentee}" target="_blank">Open join as mentee</a>
+                <a href="${jMentor}" target="_blank">Open join as mentor</a>
+                <a href="${data.jitsiUrl}" target="_blank">Open raw Jitsi URL</a>
+              `;
+            }
+          } catch (err) {
+            output.textContent = "Error: " + err.toString();
+          }
+        });
+
+      // Auto-fill on load
+      document.getElementById("fillNow").click();
+    </script>
+  </body>
+</html>
